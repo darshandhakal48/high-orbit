@@ -4,10 +4,10 @@ import {
   ArrowDown,
   ExternalLink,
   EyeOff,
+  Gauge,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
-  Square,
   Volume2,
   VolumeX,
   X,
@@ -15,6 +15,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type JSX, type RefObject } from "react";
 
+import type { QualityMode } from "../config/render-profile";
 import type { HudTelemetryState } from "../timeline/hud-telemetry";
 import type { SceneChapter } from "../timeline/scroll-timeline";
 
@@ -22,8 +23,6 @@ import {
   AstralConsoleBody,
   CelestialDeckBody,
   DARK_GLASS_PANEL_STYLE,
-  ExportStatusIcon,
-  getExportBorder,
 } from "./cosmic-hud-panels";
 import type { CinematicExportState } from "./use-cinematic-export";
 
@@ -32,6 +31,8 @@ interface CosmicHudProps {
   activeChapter: SceneChapter;
   scrollProgress: number;
   scrollProgressBarRef?: RefObject<HTMLDivElement | null>;
+  qualityMode: QualityMode;
+  recommendLowQuality: boolean;
   audioActive: boolean;
   exportState: CinematicExportState;
   exportPercent: number;
@@ -42,90 +43,129 @@ interface CosmicHudProps {
     key: K,
     value: HudTelemetryState[K],
   ) => void;
+  onToggleQuality: () => void;
+  onSelectLowQuality: () => void;
+  onDismissRecommendation: () => void;
   onToggleAudio: () => void;
   onRestartAnimation: () => void;
   onStartExport: () => void;
   onCancelExport: () => void;
 }
 
+function QualityToggleButton({
+  qualityMode,
+  compact = false,
+  onToggleQuality,
+}: {
+  qualityMode: QualityMode;
+  compact?: boolean;
+  onToggleQuality: () => void;
+}): JSX.Element {
+  const isHigh = qualityMode === "high";
+  let label = isHigh ? "High Quality" : "Low Quality";
+  if (compact) {
+    label = isHigh ? "High" : "Low";
+  }
+  return (
+    <button
+      type="button"
+      data-testid={compact ? "mobile-quality-toggle" : "quality-toggle-button"}
+      data-quality-mode={qualityMode}
+      onClick={onToggleQuality}
+      aria-label={
+        isHigh
+          ? "Switch to Lower Quality for smoother performance"
+          : "Switch to Higher Quality with full shaders"
+      }
+      aria-pressed={!isHigh}
+      className={
+        compact
+          ? "font-telemetry inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[10px] tracking-[0.08em] uppercase transition-colors"
+          : "font-telemetry inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] tracking-[0.11em] whitespace-nowrap uppercase transition-colors focus-visible:outline-2 focus-visible:outline-[#f5b855]"
+      }
+      style={{
+        ...DARK_GLASS_PANEL_STYLE,
+        color: isHigh ? "#fff6e6" : "#3be8d0",
+        border: isHigh
+          ? "1px solid rgba(245, 184, 85, 0.36)"
+          : "1px solid rgba(59, 232, 208, 0.45)",
+      }}
+    >
+      {isHigh ? (
+        <Sparkles className="h-3.5 w-3.5 text-[#f5b855]" aria-hidden="true" />
+      ) : (
+        <Gauge className="h-3.5 w-3.5 text-[#3be8d0]" aria-hidden="true" />
+      )}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function LowQualityRecommendationPill({
+  onSelectLowQuality,
+  onDismiss,
+}: {
+  onSelectLowQuality: () => void;
+  onDismiss: () => void;
+}): JSX.Element {
+  return (
+    <div
+      role="status"
+      data-testid="low-quality-recommendation"
+      className="font-telemetry flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-[10px] tracking-[0.06em] text-[#e8decb]"
+      style={{
+        backgroundColor: "rgba(10, 14, 24, 0.9)",
+        border: "1px solid rgba(59, 232, 208, 0.4)",
+        boxShadow: "0 10px 24px rgba(0, 0, 0, 0.45)",
+      }}
+    >
+      <span className="text-[#cfc6b8]">Lagging on mobile?</span>
+      <button
+        type="button"
+        onClick={onSelectLowQuality}
+        className="cursor-pointer rounded-md bg-[#3be8d0]/20 px-2 py-0.5 font-semibold text-[#3be8d0] uppercase transition-colors hover:bg-[#3be8d0]/30"
+      >
+        Use Low Quality
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss quality recommendation"
+        className="inline-flex h-4 w-4 cursor-pointer items-center justify-center rounded text-[#a69e92] hover:text-[#fff6e6]"
+      >
+        <X className="h-3 w-3" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 function DesktopCollapsedActions({
   hudState,
+  qualityMode,
+  recommendLowQuality,
   audioActive,
-  exportState,
-  exportPercent,
-  exportError,
+  onToggleQuality,
+  onSelectLowQuality,
+  onDismissRecommendation,
   onToggleAudio,
-  onStartExport,
-  onCancelExport,
 }: Pick<
   CosmicHudProps,
   | "hudState"
+  | "qualityMode"
+  | "recommendLowQuality"
   | "audioActive"
-  | "exportState"
-  | "exportPercent"
-  | "exportError"
+  | "onToggleQuality"
+  | "onSelectLowQuality"
+  | "onDismissRecommendation"
   | "onToggleAudio"
-  | "onStartExport"
-  | "onCancelExport"
 >): JSX.Element {
-  const isRecording = exportState === "recording";
-  const isSaved = exportState === "saved";
-
   return (
     <div className="pointer-events-auto flex flex-col items-end gap-1.5">
       <div className="flex items-center justify-end gap-2">
-        {isRecording ? (
-          <div
-            className="font-telemetry inline-flex items-center gap-2 rounded-xl px-3 py-2 text-[11px] tracking-[0.09em] text-[#fff6e6]"
-            style={{
-              backgroundColor: "rgba(18, 12, 18, 0.88)",
-              border: "1px solid rgba(255, 124, 92, 0.55)",
-              boxShadow: "0 10px 28px rgba(0, 0, 0, 0.45)",
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-full bg-[#ff6b4a]"
-            />
-            <span
-              data-testid="export-progress-label"
-              className="whitespace-nowrap"
-            >
-              Recording {exportPercent}%
-            </span>
-            <button
-              type="button"
-              data-testid="cancel-export-button"
-              onClick={onCancelExport}
-              aria-label="Stop video export"
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] tracking-[0.1em] text-[#ffb098] uppercase transition-colors hover:bg-[#fff6e6]/10 hover:text-[#fff6e6]"
-            >
-              <Square className="h-2.5 w-2.5 fill-current" aria-hidden="true" />
-              <span>Stop</span>
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            data-testid="export-video-button"
-            data-export-state={exportState}
-            onClick={onStartExport}
-            aria-label="Export full cinematic video from start to finish"
-            className="font-telemetry inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] tracking-[0.11em] whitespace-nowrap uppercase transition-colors focus-visible:outline-2 focus-visible:outline-[#f5b855]"
-            style={{
-              ...DARK_GLASS_PANEL_STYLE,
-              color: isSaved ? "#3be8d0" : "#fff6e6",
-              border: getExportBorder(
-                false,
-                isSaved,
-                "1px solid rgba(245, 184, 85, 0.36)",
-              ),
-            }}
-          >
-            <ExportStatusIcon isRecording={false} isSaved={isSaved} />
-            <span>{isSaved ? "Video Saved" : "Export Video"}</span>
-          </button>
-        )}
+        <QualityToggleButton
+          qualityMode={qualityMode}
+          onToggleQuality={onToggleQuality}
+        />
 
         <button
           type="button"
@@ -143,14 +183,11 @@ function DesktopCollapsedActions({
           <span>{audioActive ? `${hudState.tuningHz} Hz` : "Muted"}</span>
         </button>
       </div>
-      {exportError && (
-        <p
-          role="status"
-          className="font-telemetry rounded-lg px-2.5 py-1 text-[10px] text-[#ff9b7b]"
-          style={DARK_GLASS_PANEL_STYLE}
-        >
-          {exportError}
-        </p>
+      {recommendLowQuality && (
+        <LowQualityRecommendationPill
+          onSelectLowQuality={onSelectLowQuality}
+          onDismiss={onDismissRecommendation}
+        />
       )}
     </div>
   );
@@ -197,16 +234,16 @@ function DesktopHudBar(
     onSetPanelsVisible,
     hudState,
     scrollProgress,
+    qualityMode,
+    recommendLowQuality,
     audioActive,
-    exportState,
-    exportPercent,
-    exportError,
     puffActivityRef,
     getFrequencyBars,
     onUpdateHud,
+    onToggleQuality,
+    onSelectLowQuality,
+    onDismissRecommendation,
     onToggleAudio,
-    onStartExport,
-    onCancelExport,
   } = props;
 
   return (
@@ -276,13 +313,13 @@ function DesktopHudBar(
       ) : (
         <DesktopCollapsedActions
           hudState={hudState}
+          qualityMode={qualityMode}
+          recommendLowQuality={recommendLowQuality}
           audioActive={audioActive}
-          exportState={exportState}
-          exportPercent={exportPercent}
-          exportError={exportError}
+          onToggleQuality={onToggleQuality}
+          onSelectLowQuality={onSelectLowQuality}
+          onDismissRecommendation={onDismissRecommendation}
           onToggleAudio={onToggleAudio}
-          onStartExport={onStartExport}
-          onCancelExport={onCancelExport}
         />
       )}
     </div>
@@ -291,93 +328,76 @@ function DesktopHudBar(
 
 function MobileHudHeader({
   tuningHz,
+  qualityMode,
+  recommendLowQuality,
   audioActive,
-  exportState,
-  exportPercent,
+  onToggleQuality,
+  onSelectLowQuality,
+  onDismissRecommendation,
   onToggleAudio,
-  onStartExport,
-  onCancelExport,
 }: {
   tuningHz: number;
+  qualityMode: QualityMode;
+  recommendLowQuality: boolean;
   audioActive: boolean;
-  exportState: CinematicExportState;
-  exportPercent: number;
+  onToggleQuality: () => void;
+  onSelectLowQuality: () => void;
+  onDismissRecommendation: () => void;
   onToggleAudio: () => void;
-  onStartExport: () => void;
-  onCancelExport: () => void;
 }): JSX.Element {
-  const isRecording = exportState === "recording";
-  const isSaved = exportState === "saved";
-
-  let mobileExportLabel = "Video";
-  if (isRecording) {
-    mobileExportLabel = `${exportPercent}%`;
-  } else if (isSaved) {
-    mobileExportLabel = "Saved";
-  }
-
   return (
-    <header className="flex items-center justify-between gap-2 md:hidden">
-      <div className="pointer-events-auto flex items-baseline gap-2">
-        <span className="font-editorial text-base font-semibold tracking-tight whitespace-nowrap text-[#fff6e6]">
-          High Orbit
-        </span>
-        <span className="font-telemetry text-[10px] tracking-[0.16em] whitespace-nowrap text-[#f5b855]">
-          SOL-420
-        </span>
+    <header className="flex flex-col gap-2 md:hidden">
+      <div className="flex items-center justify-between gap-2">
+        <div className="pointer-events-auto flex items-baseline gap-2">
+          <span className="font-editorial text-base font-semibold tracking-tight whitespace-nowrap text-[#fff6e6]">
+            High Orbit
+          </span>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <QualityToggleButton
+            qualityMode={qualityMode}
+            compact={true}
+            onToggleQuality={onToggleQuality}
+          />
+
+          <button
+            type="button"
+            onClick={onToggleAudio}
+            aria-label={audioActive ? "Mute cosmic audio" : "Enable cosmic audio"}
+            aria-pressed={audioActive}
+            className="font-telemetry inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] tracking-[0.08em] text-[#f5efe3]"
+            style={DARK_GLASS_PANEL_STYLE}
+          >
+            {audioActive ? (
+              <>
+                <Volume2
+                  className="h-3.5 w-3.5 text-[#3be8d0]"
+                  aria-hidden="true"
+                />
+                <span>{tuningHz} Hz</span>
+              </>
+            ) : (
+              <>
+                <VolumeX
+                  className="h-3.5 w-3.5 text-[#a69e92]"
+                  aria-hidden="true"
+                />
+                <span>Muted</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className="pointer-events-auto flex items-center gap-1.5">
-        <button
-          type="button"
-          data-testid="mobile-export-video-button"
-          onClick={isRecording ? onCancelExport : onStartExport}
-          aria-label={
-            isRecording
-              ? `Stop cinematic video export (${exportPercent}%)`
-              : "Export full cinematic video"
-          }
-          className="font-telemetry inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[10px] tracking-[0.08em] text-[#f5efe3] uppercase"
-          style={{
-            ...DARK_GLASS_PANEL_STYLE,
-            border: getExportBorder(
-              isRecording,
-              isSaved,
-              DARK_GLASS_PANEL_STYLE.border,
-            ),
-          }}
-        >
-          <ExportStatusIcon isRecording={isRecording} isSaved={isSaved} />
-          <span>{mobileExportLabel}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleAudio}
-          aria-label={audioActive ? "Mute cosmic audio" : "Enable cosmic audio"}
-          aria-pressed={audioActive}
-          className="font-telemetry inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] tracking-[0.08em] text-[#f5efe3]"
-          style={DARK_GLASS_PANEL_STYLE}
-        >
-          {audioActive ? (
-            <>
-              <Volume2
-                className="h-3.5 w-3.5 text-[#3be8d0]"
-                aria-hidden="true"
-              />
-              <span>{tuningHz} Hz</span>
-            </>
-          ) : (
-            <>
-              <VolumeX
-                className="h-3.5 w-3.5 text-[#a69e92]"
-                aria-hidden="true"
-              />
-              <span>Muted</span>
-            </>
-          )}
-        </button>
-      </div>
+      {recommendLowQuality && (
+        <div className="pointer-events-auto flex justify-end">
+          <LowQualityRecommendationPill
+            onSelectLowQuality={onSelectLowQuality}
+            onDismiss={onDismissRecommendation}
+          />
+        </div>
+      )}
     </header>
   );
 }
@@ -667,12 +687,13 @@ export function CosmicHud(props: CosmicHudProps): JSX.Element {
 
       <MobileHudHeader
         tuningHz={props.hudState.tuningHz}
+        qualityMode={props.qualityMode}
+        recommendLowQuality={props.recommendLowQuality}
         audioActive={props.audioActive}
-        exportState={props.exportState}
-        exportPercent={props.exportPercent}
+        onToggleQuality={props.onToggleQuality}
+        onSelectLowQuality={props.onSelectLowQuality}
+        onDismissRecommendation={props.onDismissRecommendation}
         onToggleAudio={props.onToggleAudio}
-        onStartExport={props.onStartExport}
-        onCancelExport={props.onCancelExport}
       />
 
       <HudFooter

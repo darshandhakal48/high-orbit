@@ -8,6 +8,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 
 import {
   resolveRenderProfile,
+  type QualityMode,
   type RenderProfile,
 } from "../config/render-profile";
 import { PSYCHEDELIC_POST_SHADER } from "../config/shaders";
@@ -61,6 +62,7 @@ export interface SolarSystemController {
 }
 
 export interface SolarSystemOptions {
+  qualityMode?: QualityMode;
   onReady?: () => void;
   onWebGLError?: (message: string) => void;
 }
@@ -1082,7 +1084,10 @@ export function createSolarSystemScene(
   const isSoftwareGl = detectSoftwareWebGL();
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
-  const profile = resolveRenderProfile({ isSoftwareGl, viewportWidth: width });
+  const profile = resolveRenderProfile({
+    qualityMode: options.qualityMode,
+    isSoftwareGl,
+  });
   const disposables: Array<{ dispose: () => void }> = [];
   const dpr = Math.min(window.devicePixelRatio || 1, profile.maxDpr);
 

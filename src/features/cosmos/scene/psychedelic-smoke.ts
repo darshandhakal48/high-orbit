@@ -91,6 +91,7 @@ void main() {
 
   vec2 uv = gl_PointCoord - 0.5;
   float d = length(uv);
+  if (d > 0.5) discard;
 
   float ang = atan(uv.y, uv.x) + vAge * 1.9 + vSeed * 6.2831;
   float curl = 0.86 + 0.14 * sin(ang * 2.0 + uTime * 1.1 + vSeed * 5.0);

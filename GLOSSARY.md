@@ -37,5 +37,5 @@ The automated start-to-finish recording of all six Scene Chapters with synchroni
 _Avoid_: Screen capture, screenshot
 
 **Render Profile**:
-The device-adapted GPU and geometry budget (`mobile`, `desktop`, or `software`) that governs pixel ratio, post-processing, glass transmission, and particle density.
+The GPU and geometry budget (`high`, `low`, or `software`) that governs pixel ratio, post-processing, glass transmission, and particle density.
 _Avoid_: Graphics preset, quality slider

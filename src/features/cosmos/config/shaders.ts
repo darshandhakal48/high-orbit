@@ -32,7 +32,7 @@ float noise3D(vec3 x) {
 float fbm3(vec3 p) {
   float value = 0.0;
   float amp = 0.5;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 5; i++) {
     value += amp * noise3D(p);
     p = p * 2.03 + vec3(17.1, 31.7, 11.3);
     amp *= 0.5;

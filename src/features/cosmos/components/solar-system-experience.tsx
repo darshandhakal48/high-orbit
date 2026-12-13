@@ -8,12 +8,17 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type JSX,
   type RefObject,
 } from "react";
 
 import type { AudioCueId } from "../audio/audio-cue-engine";
 import { CosmicAudioEngine } from "../audio/cosmic-audio";
+import {
+  shouldRecommendLowQuality,
+  type QualityMode,
+} from "../config/render-profile";
 import {
   createSolarSystemScene,
   type SolarSystemController,
@@ -239,6 +244,8 @@ function useCosmosSceneLifecycle(params: {
   sceneControllerRef: RefObject<SolarSystemController | null>;
   audioRef: RefObject<CosmicAudioEngine | null>;
   scrollProgressRef: RefObject<number>;
+  hudStateRef: RefObject<HudTelemetryState>;
+  qualityMode: QualityMode;
   audioActive: boolean;
   syncAudioChoreography: (progress: number) => void;
   setSceneReady: (ready: boolean) => void;
@@ -249,6 +256,8 @@ function useCosmosSceneLifecycle(params: {
     sceneControllerRef,
     audioRef,
     scrollProgressRef,
+    hudStateRef,
+    qualityMode,
     audioActive,
     syncAudioChoreography,
     setSceneReady,
@@ -261,6 +270,7 @@ function useCosmosSceneLifecycle(params: {
       return;
     }
     const controller = createSolarSystemScene(mountEl, {
+      qualityMode,
       onReady: () => {
         setSceneReady(true);
       },
@@ -268,13 +278,28 @@ function useCosmosSceneLifecycle(params: {
         setWebglError(msg);
       },
     });
+    const hud = hudStateRef.current;
+    controller.setOrbitalScale(hud.orbitalScale);
+    controller.setSmokeTurbulence(hud.smokeTurbulence);
+    controller.setSpeedMultiplier(hud.gravitySpeed);
+    controller.setLightEmission(hud.lightEmission);
+    controller.snapToProgress(scrollProgressRef.current);
+    controller.setFocusedPlanet(hud.focusedPlanet);
     sceneControllerRef.current = controller;
 
     return () => {
       controller.dispose();
       sceneControllerRef.current = null;
     };
-  }, [canvasMountRef, sceneControllerRef, setSceneReady, setWebglError]);
+  }, [
+    canvasMountRef,
+    hudStateRef,
+    qualityMode,
+    sceneControllerRef,
+    scrollProgressRef,
+    setSceneReady,
+    setWebglError,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -433,6 +458,37 @@ function CosmosSceneOverlay({
   );
 }
 
+function useQualityPreference() {
+  const [qualityMode, setQualityMode] = useState<QualityMode>("high");
+  const [recommendationDismissed, setRecommendationDismissed] =
+    useState<boolean>(false);
+
+  const isLowQualityRecommended = useSyncExternalStore(
+    () => () => {},
+    () => shouldRecommendLowQuality(),
+    () => false,
+  );
+  const recommendLowQuality =
+    isLowQualityRecommended &&
+    !recommendationDismissed &&
+    qualityMode === "high";
+
+  return {
+    qualityMode,
+    recommendLowQuality,
+    toggleQuality: () => {
+      setQualityMode((prev) => (prev === "high" ? "low" : "high"));
+    },
+    selectLowQuality: () => {
+      setQualityMode("low");
+      setRecommendationDismissed(true);
+    },
+    dismissRecommendation: () => {
+      setRecommendationDismissed(true);
+    },
+  };
+}
+
 export function SolarSystemExperience(): JSX.Element {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -454,24 +510,23 @@ export function SolarSystemExperience(): JSX.Element {
   );
   const [hudState, setHudState] =
     useState<HudTelemetryState>(DEFAULT_HUD_STATE);
+  const hudStateRef = useRef<HudTelemetryState>(DEFAULT_HUD_STATE);
   const [lastAudioCue, setLastAudioCue] = useState<AudioCueId | null>(null);
+  const {
+    qualityMode, recommendLowQuality, toggleQuality,
+    selectLowQuality, dismissRecommendation,
+  } = useQualityPreference();
+
+  useEffect(() => {
+    hudStateRef.current = hudState;
+  }, [hudState]);
 
   const {
-    syncAudioChoreography,
-    handleToggleAudio,
-    handleUpdateHud,
-    getFrequencyBars,
+    syncAudioChoreography, handleToggleAudio, handleUpdateHud, getFrequencyBars,
   } = useCosmosInteractionHandlers({
-    audioRef,
-    sceneControllerRef,
-    scrollProgressRef,
-    smokeTurbulenceRef,
-    puffBoostRef,
-    hudState,
-    audioActive,
-    setAudioActive,
-    setHudState,
-    setLastAudioCue,
+    audioRef, sceneControllerRef, scrollProgressRef, smokeTurbulenceRef,
+    puffBoostRef, hudState, audioActive, setAudioActive,
+    setHudState, setLastAudioCue,
   });
 
   const clearFocusedPlanet = useCallback((): void => {
@@ -507,7 +562,8 @@ export function SolarSystemExperience(): JSX.Element {
 
   useCosmosSceneLifecycle({
     canvasMountRef, sceneControllerRef, audioRef, scrollProgressRef,
-    audioActive, syncAudioChoreography, setSceneReady, setWebglError,
+    hudStateRef, qualityMode, audioActive, syncAudioChoreography,
+    setSceneReady, setWebglError,
   });
 
   useCosmosScrollTrack({
@@ -519,6 +575,7 @@ export function SolarSystemExperience(): JSX.Element {
   return (
     <main
       data-scene-ready={sceneReady ? "true" : "false"}
+      data-quality-mode={qualityMode}
       data-chapter={activeChapter.code}
       data-scroll-progress={Math.round(scrollProgress * 100)}
       data-bong-phase={resolveBongPhase(scrollProgress)}
@@ -535,10 +592,14 @@ export function SolarSystemExperience(): JSX.Element {
         webglError={webglError}
         hudProps={{
           hudState, activeChapter, scrollProgress, scrollProgressBarRef,
+          qualityMode, recommendLowQuality,
           audioActive, exportState, exportPercent, exportError,
           puffActivityRef: puffBoostRef,
           getFrequencyBars,
           onUpdateHud: handleUpdateHud,
+          onToggleQuality: toggleQuality,
+          onSelectLowQuality: selectLowQuality,
+          onDismissRecommendation: dismissRecommendation,
           onToggleAudio: () => { void handleToggleAudio(); },
           onRestartAnimation: handleRestartAnimation,
           onStartExport: () => { void startExport(); },

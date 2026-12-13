@@ -1,4 +1,5 @@
-export type RenderTier = "mobile" | "desktop" | "software";
+export type QualityMode = "high" | "low";
+export type RenderTier = "high" | "low" | "software";
 
 export interface RenderProfile {
   tier: RenderTier;
@@ -18,7 +19,10 @@ export interface RenderProfile {
   hairRadialSegments: number;
 }
 
-function detectIsMobile(options?: {
+/**
+ * Returns true on mobile/coarse-pointer or low-core devices where Lower Quality is recommended.
+ */
+export function shouldRecommendLowQuality(options?: {
   isCoarsePointer?: boolean;
   viewportWidth?: number;
   hardwareConcurrency?: number;
@@ -37,13 +41,11 @@ function detectIsMobile(options?: {
 }
 
 /**
- * Resolves an adaptive GPU/CPU budget based on device capabilities and software GL detection.
+ * Resolves the GPU/geometry budget for the active quality mode (defaulting to High Quality).
  */
 export function resolveRenderProfile(options?: {
+  qualityMode?: QualityMode;
   isSoftwareGl?: boolean;
-  isCoarsePointer?: boolean;
-  viewportWidth?: number;
-  hardwareConcurrency?: number;
 }): RenderProfile {
   if (options?.isSoftwareGl) {
     return {
@@ -65,9 +67,9 @@ export function resolveRenderProfile(options?: {
     };
   }
 
-  if (detectIsMobile(options)) {
+  if (options?.qualityMode === "low") {
     return {
-      tier: "mobile",
+      tier: "low",
       maxDpr: 1,
       antialias: true,
       usePostProcessing: false,
@@ -86,7 +88,7 @@ export function resolveRenderProfile(options?: {
   }
 
   return {
-    tier: "desktop",
+    tier: "high",
     maxDpr: 1.5,
     antialias: false,
     usePostProcessing: true,
@@ -99,8 +101,7 @@ export function resolveRenderProfile(options?: {
     moonSegments: 24,
     sunSegments: 48,
     ringSegments: 96,
-    hairSegments: 18,
-    hairRadialSegments: 7,
+    hairSegments: 20,
+    hairRadialSegments: 8,
   };
 }
-

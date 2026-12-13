@@ -51,6 +51,8 @@ void main() {
   float revealEdge = mix(-0.18, 1.24, uReveal);
   float maskVal = yNorm + (dissolveNoise - 0.5) * 0.2;
 
+  if (maskVal > revealEdge) discard;
+
   float edgeSoft = smoothstep(0.0, 0.065, revealEdge - maskVal);
   float edgeBand = (1.0 - smoothstep(0.0, 0.12, revealEdge - maskVal))
                  * smoothstep(0.0, 0.08, uReveal)
@@ -60,6 +62,7 @@ void main() {
   float mistNoise = (fbm3(vBindPos * 12.5 + vec3(uTime * 0.05, -uTime * 0.24, 0.0)) - 0.5) * 0.12;
   float torsoFade = smoothstep(1.16, 1.42, vBindPos.y + mistNoise);
   float bottomFade = mix(1.0, torsoFade, uIsTorso * isCentralTorso);
+  if (bottomFade < 0.025) discard;
 
   float mistFringe = uIsTorso * isCentralTorso * (1.0 - torsoFade) * smoothstep(0.02, 0.45, torsoFade) * 1.9;
 
