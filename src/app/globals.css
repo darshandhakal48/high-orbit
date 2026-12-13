@@ -1,0 +1,181 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --cosmos-void: #05060d;
+  --cosmos-deep: #0a0c14;
+  --cosmos-glass: rgba(10, 12, 20, 0.78);
+  --cosmos-glass-soft: rgba(10, 12, 20, 0.58);
+  --cosmos-border: rgba(245, 184, 85, 0.22);
+  --cosmos-border-subtle: rgba(255, 244, 224, 0.12);
+  --cosmos-gold: #f5b855;
+  --cosmos-amber: #ff944d;
+  --cosmos-violet: #9b6bff;
+  --cosmos-cyan: #3be8d0;
+  --cosmos-cream: #f5efe3;
+  --cosmos-muted: #a69e92;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--cosmos-void);
+    color: var(--cosmos-cream);
+    font-family: var(--font-syne), system-ui, sans-serif;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+.font-editorial {
+  font-family: var(--font-fraunces), Georgia, serif;
+}
+
+.font-display {
+  font-family: var(--font-syne), system-ui, sans-serif;
+}
+
+.font-telemetry {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle cosmic scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #05060d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(245, 184, 85, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 184, 85, 0.5);
+}
+
+/* Compositor-only astrolabe & mandala rotations */
+@keyframes astrolabe-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes astrolabe-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes cosmic-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.animate-astrolabe-cw {
+  animation: astrolabe-spin-cw 84s linear infinite;
+  transform-origin: center;
+}
+
+.animate-astrolabe-ccw {
+  animation: astrolabe-spin-ccw 58s linear infinite;
+  transform-origin: center;
+}
+
+.animate-astrolabe-slow {
+  animation: astrolabe-spin-cw 130s linear infinite;
+  transform-origin: center;
+}
+
+.animate-cosmic-breathe {
+  animation: cosmic-breathe 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-astrolabe-cw,
+  .animate-astrolabe-ccw,
+  .animate-astrolabe-slow,
+  .animate-cosmic-breathe {
+    animation: none;
+  }
+}
+
+/* Precision analog cosmic range slider */
+.cosmic-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cosmic-slider:focus-visible {
+  outline: 2px solid var(--cosmos-gold);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.cosmic-slider::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.cosmic-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin-top: -5px;
+  border-radius: 9999px;
+  background: #fff6e6;
+  border: 2px solid #f5b855;
+  box-shadow: 0 0 10px rgba(245, 184, 85, 0.55);
+  transition:
+    transform 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.cosmic-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.16);
+  border-color: #ffcf75;
+}
+
+.cosmic-slider::-moz-range-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.cosmic-slider::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+  border-radius: 9999px;
+  background: #fff6e6;
+  border: 2px solid #f5b855;
+  box-shadow: 0 0 10px rgba(245, 184, 85, 0.55);
+  transition:
+    transform 0.14s ease,
+    border-color 0.14s ease;
+}
