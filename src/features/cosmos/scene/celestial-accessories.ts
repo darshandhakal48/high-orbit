@@ -198,36 +198,44 @@ function createBeadsGroup(params: {
   cordMesh.renderOrder = 6;
   beadsGroup.add(cordMesh);
 
-  for (const spec of BEAD_PALETTE) {
-    const mat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(spec.color),
-      emissive: new THREE.Color(spec.emissive),
-      emissiveIntensity: 0.72,
-      metalness: 0.32,
-      roughness: 0.2,
-      transparent: true,
-      opacity: 0,
-    });
-    beadMaterials.push(mat);
-    disposables.push(mat);
-  }
+  const beadMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color("#ffffff"),
+    emissive: new THREE.Color("#2a1608"),
+    emissiveIntensity: 0.45,
+    metalness: 0.32,
+    roughness: 0.2,
+    transparent: true,
+    opacity: 0,
+  });
+  beadMaterials.push(beadMat);
+  disposables.push(beadMat);
 
-  const beadGeo = new THREE.SphereGeometry(0.0094, 12, 12);
+  const beadGeo = new THREE.SphereGeometry(0.0094, 10, 10);
   disposables.push(beadGeo);
 
   const beadCount = 24;
+  const beadInstanced = new THREE.InstancedMesh(beadGeo, beadMat, beadCount);
+  beadInstanced.renderOrder = 7;
   const samplePt = new THREE.Vector3();
+  const dummy = new THREE.Object3D();
+  const beadColor = new THREE.Color();
   for (let i = 0; i < beadCount; i++) {
     const t = i / beadCount;
     beadCurve.getPointAt(t, samplePt);
-    const mat = beadMaterials[i % beadMaterials.length];
-    const bead = new THREE.Mesh(beadGeo, mat);
-    bead.position.copy(samplePt);
+    const spec = BEAD_PALETTE[i % BEAD_PALETTE.length];
     const frontDist = Math.abs(t - 0.5);
-    bead.scale.setScalar(0.85 + Math.max(0, 1.0 - frontDist * 3.2) * 0.34);
-    bead.renderOrder = 7;
-    beadsGroup.add(bead);
+    const scale = 0.85 + Math.max(0, 1.0 - frontDist * 3.2) * 0.34;
+    dummy.position.copy(samplePt);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    beadInstanced.setMatrixAt(i, dummy.matrix);
+    beadInstanced.setColorAt(i, beadColor.set(spec.color));
   }
+  beadInstanced.instanceMatrix.needsUpdate = true;
+  if (beadInstanced.instanceColor) {
+    beadInstanced.instanceColor.needsUpdate = true;
+  }
+  beadsGroup.add(beadInstanced);
 
   const apexPt = beadCurve.getPointAt(0.5);
   const pendantGeo = new THREE.TorusGeometry(0.0155, 0.003, 10, 24);
@@ -238,7 +246,7 @@ function createBeadsGroup(params: {
   pendantRing.position.set(apexPt.x, apexPt.y - 0.022, apexPt.z + 0.006);
   pendantRing.renderOrder = 7;
 
-  const pendantGem = new THREE.Mesh(pendantCoreGeo, beadMaterials[1]);
+  const pendantGem = new THREE.Mesh(pendantCoreGeo, beadMat);
   pendantGem.position.set(apexPt.x, apexPt.y - 0.022, apexPt.z + 0.008);
   pendantGem.renderOrder = 7;
 
@@ -257,6 +265,8 @@ export function createCelestialAccessories(params: {
   sharedReveal: { value: number };
   sharedIgnition: { value: number };
   sharedEmission: { value: number };
+  hairSegments?: number;
+  hairRadialSegments?: number;
 }): CelestialAccessoriesController {
   const {
     headBone,
@@ -266,6 +276,8 @@ export function createCelestialAccessories(params: {
     sharedReveal,
     sharedIgnition,
     sharedEmission,
+    hairSegments = 18,
+    hairRadialSegments = 7,
   } = params;
 
   const disposables: Array<{ dispose: () => void }> = [];
@@ -291,7 +303,7 @@ export function createCelestialAccessories(params: {
     headBone.add(glassesGroup);
   }
 
-  const hairGeo = buildMergedHairGeometry();
+  const hairGeo = buildMergedHairGeometry(hairSegments, hairRadialSegments);
   const hairMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: sharedTime,

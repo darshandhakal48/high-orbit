@@ -362,7 +362,7 @@ function createBowlAssembly(params: {
 }
 
 function createBongMaterials(
-  isSoftwareGl: boolean,
+  useTransmission: boolean,
   sharedUniforms: { uTime: { value: number }; uDissolve: { value: number } },
   disposables: Array<{ dispose: () => void }>,
 ): BongMaterials {
@@ -371,16 +371,16 @@ function createBongMaterials(
     metalness: 0.02,
     roughness: 0.04,
     ior: 1.48,
-    thickness: 0.75,
-    transmission: isSoftwareGl ? 0 : 0.94,
+    thickness: useTransmission ? 0.75 : 0,
+    transmission: useTransmission ? 0.94 : 0,
     transparent: true,
-    opacity: isSoftwareGl ? 0.14 : 1.0,
-    iridescence: 0.72,
+    opacity: useTransmission ? 1.0 : 0.22,
+    iridescence: useTransmission ? 0.72 : 0.55,
     iridescenceIOR: 1.36,
     clearcoat: 1.0,
     clearcoatRoughness: 0.03,
     specularIntensity: 1.0,
-    envMapIntensity: 1.5,
+    envMapIntensity: useTransmission ? 1.5 : 1.1,
     attenuationColor: new THREE.Color("#d2f6ff"),
     attenuationDistance: 6.5,
     side: THREE.DoubleSide,
@@ -578,8 +578,9 @@ function createNeckAndDownstem(
  * Builds the True-Scale Transparent Bent-Neck Psychedelic Glass Bong.
  */
 export function createCosmicBong(
-  isSoftwareGl: boolean,
+  useTransmission: boolean,
   pixelRatio: number,
+  particleScale = 1,
 ): CosmicBongController {
   const disposables: Array<{ dispose: () => void }> = [];
   const root = new THREE.Group();
@@ -587,7 +588,7 @@ export function createCosmicBong(
 
   const sharedUniforms = { uTime: { value: 0 }, uDissolve: { value: 0 } };
   const materials = createBongMaterials(
-    isSoftwareGl,
+    useTransmission,
     sharedUniforms,
     disposables,
   );
@@ -598,16 +599,10 @@ export function createCosmicBong(
     disposables,
   );
   const { waterMat, meniscusMat, bubbleMat } = createWaterAndBubbles(
-    root,
-    sharedUniforms.uTime,
-    pixelRatio,
-    disposables,
+    root, sharedUniforms.uTime, pixelRatio, disposables,
   );
   const { bowlGroup, bowlAnchor, herbMat } = createBowlAssembly({
-    root,
-    materials,
-    uTime: sharedUniforms.uTime,
-    disposables,
+    root, materials, uTime: sharedUniforms.uTime, disposables,
   });
 
   const mouthpieceAnchor = new THREE.Object3D();
@@ -617,18 +612,11 @@ export function createCosmicBong(
   root.add(mouthpieceAnchor, gripAnchor);
 
   const pipeSmoke = createPipeSmokeSystem({
-    root,
-    downstemCurve,
-    neckCurve,
-    mouthTangent,
-    uTime: sharedUniforms.uTime,
-    pixelRatio,
-    disposables,
+    root, downstemCurve, neckCurve, mouthTangent,
+    uTime: sharedUniforms.uTime, pixelRatio, particleScale, disposables,
   });
   const { vortexPoints, vortexMat } = createVortexPoints(
-    sharedUniforms,
-    pixelRatio,
-    disposables,
+    sharedUniforms, pixelRatio, disposables,
   );
   root.add(vortexPoints);
   root.visible = false;
@@ -692,8 +680,13 @@ export function createCosmicBong(
         bowlGroup.position.z + bowlAnchor.position.z,
       );
     },
-    getGripWorldPosition(out: THREE.Vector3): THREE.Vector3 {
-      root.updateMatrixWorld(true);
+    getGripWorldPosition(
+      out: THREE.Vector3,
+      updateMatrix = false,
+    ): THREE.Vector3 {
+      if (updateMatrix) {
+        root.updateMatrixWorld(true);
+      }
       return gripAnchor.getWorldPosition(out);
     },
     dispose(): void {

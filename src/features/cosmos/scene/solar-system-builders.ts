@@ -108,13 +108,14 @@ function pickStarColor(pick: number, palette: THREE.Color[]): THREE.Color {
   return palette[4];
 }
 
-export function createStarfield(
-  scene: THREE.Scene,
-  dpr: number,
-  exhaleOrigin: THREE.Vector3,
-  disposables: Array<{ dispose: () => void }>,
-): { starPoints: THREE.Points; starMat: THREE.ShaderMaterial } {
-  const starCount = 4200;
+export function createStarfield(params: {
+  scene: THREE.Scene;
+  dpr: number;
+  exhaleOrigin: THREE.Vector3;
+  disposables: Array<{ dispose: () => void }>;
+  starCount?: number;
+}): { starPoints: THREE.Points; starMat: THREE.ShaderMaterial } {
+  const { scene, dpr, exhaleOrigin, disposables, starCount = 4200 } = params;
   const starPositions = new Float32Array(starCount * 3);
   const starColors = new Float32Array(starCount * 3);
   const starSizes = new Float32Array(starCount);
@@ -205,6 +206,7 @@ export function createStarfield(
 export function createSunGroup(
   solarSystemGroup: THREE.Group,
   disposables: Array<{ dispose: () => void }>,
+  sunSegments = 48,
 ): {
   sunGroup: THREE.Group;
   sunMesh: THREE.Mesh;
@@ -214,7 +216,7 @@ export function createSunGroup(
   const sunGroup = new THREE.Group();
   solarSystemGroup.add(sunGroup);
 
-  const sunGeo = new THREE.SphereGeometry(SUN_RADIUS, 48, 48);
+  const sunGeo = new THREE.SphereGeometry(SUN_RADIUS, sunSegments, sunSegments);
   const sunMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -368,14 +370,21 @@ function attachPlanetRings(params: {
   spec: (typeof PLANETS)[number];
   tiltGroup: THREE.Group;
   sunPos: THREE.Vector3;
+  ringSegments: number;
   runtime: PlanetRuntime;
   disposables: Array<{ dispose: () => void }>;
 }): void {
-  const { spec, tiltGroup, sunPos, runtime, disposables } = params;
+  const { spec, tiltGroup, sunPos, ringSegments, runtime, disposables } =
+    params;
   if (!spec.hasRings || !spec.ringInner || !spec.ringOuter) return;
 
   const planetCenterVec = new THREE.Vector3();
-  const ringGeo = new THREE.RingGeometry(spec.ringInner, spec.ringOuter, 96, 1);
+  const ringGeo = new THREE.RingGeometry(
+    spec.ringInner,
+    spec.ringOuter,
+    ringSegments,
+    1,
+  );
   const ringMat = new THREE.ShaderMaterial({
     uniforms: {
       uInnerRadius: { value: spec.ringInner },
@@ -411,6 +420,7 @@ function createSinglePlanetRuntime(params: {
   unitAtmoGeo: THREE.SphereGeometry;
   moonGeo: THREE.SphereGeometry;
   moonMat: THREE.ShaderMaterial;
+  ringSegments: number;
   orbitRingMaterials: THREE.ShaderMaterial[];
   disposables: Array<{ dispose: () => void }>;
 }): PlanetRuntime {
@@ -425,6 +435,7 @@ function createSinglePlanetRuntime(params: {
     unitAtmoGeo,
     moonGeo,
     moonMat,
+    ringSegments,
     orbitRingMaterials,
     disposables,
   } = params;
@@ -503,7 +514,14 @@ function createSinglePlanetRuntime(params: {
     });
   }
 
-  attachPlanetRings({ spec, tiltGroup, sunPos, runtime, disposables });
+  attachPlanetRings({
+    spec,
+    tiltGroup,
+    sunPos,
+    ringSegments,
+    runtime,
+    disposables,
+  });
 
   const initPos = computeOrbitPosition(spec, 0, 1, 1);
   planetGroup.position.set(initPos.x, initPos.y, initPos.z);
@@ -511,19 +529,31 @@ function createSinglePlanetRuntime(params: {
   return runtime;
 }
 
-export function createPlanetsAndOrbits(
-  solarSystemGroup: THREE.Group,
-  sunPos: THREE.Vector3,
-  exhaleOrigin: THREE.Vector3,
-  disposables: Array<{ dispose: () => void }>,
-): {
+export function createPlanetsAndOrbits(params: {
+  solarSystemGroup: THREE.Group;
+  sunPos: THREE.Vector3;
+  exhaleOrigin: THREE.Vector3;
+  disposables: Array<{ dispose: () => void }>;
+  segments?: {
+    sphereSegments?: number;
+    atmoSegments?: number;
+    moonSegments?: number;
+    ringSegments?: number;
+  };
+}): {
   orbitLinesGroup: THREE.Group;
   orbitRingMaterials: THREE.ShaderMaterial[];
   planetRuntimes: PlanetRuntime[];
 } {
-  const unitSphereGeo = new THREE.SphereGeometry(1, 40, 40);
-  const unitAtmoGeo = new THREE.SphereGeometry(1.16, 28, 28);
-  const moonGeo = new THREE.SphereGeometry(0.19, 24, 24);
+  const { solarSystemGroup, sunPos, exhaleOrigin, disposables, segments } =
+    params;
+  const sphereSeg = segments?.sphereSegments ?? 40;
+  const atmoSeg = segments?.atmoSegments ?? 28;
+  const moonSeg = segments?.moonSegments ?? 24;
+  const ringSeg = segments?.ringSegments ?? 96;
+  const unitSphereGeo = new THREE.SphereGeometry(1, sphereSeg, sphereSeg);
+  const unitAtmoGeo = new THREE.SphereGeometry(1.16, atmoSeg, atmoSeg);
+  const moonGeo = new THREE.SphereGeometry(0.19, moonSeg, moonSeg);
   const moonMat = new THREE.ShaderMaterial({
     uniforms: { uSunPosition: { value: sunPos } },
     vertexShader: MOON_VERTEX_SHADER,
@@ -549,6 +579,7 @@ export function createPlanetsAndOrbits(
         unitAtmoGeo,
         moonGeo,
         moonMat,
+        ringSegments: ringSeg,
         orbitRingMaterials,
         disposables,
       }),

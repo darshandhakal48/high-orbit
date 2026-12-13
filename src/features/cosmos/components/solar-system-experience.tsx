@@ -112,6 +112,7 @@ function applyHudSideEffect<K extends keyof HudTelemetryState>(params: {
 
 function useCosmosScrollTrack(params: {
   scrollContainerRef: RefObject<HTMLDivElement | null>;
+  scrollProgressBarRef: RefObject<HTMLDivElement | null>;
   sceneControllerRef: RefObject<SolarSystemController | null>;
   lenisRef: RefObject<Lenis | null>;
   scrollProgressRef: RefObject<number>;
@@ -122,6 +123,7 @@ function useCosmosScrollTrack(params: {
 }): void {
   const {
     scrollContainerRef,
+    scrollProgressBarRef,
     sceneControllerRef,
     lenisRef,
     scrollProgressRef,
@@ -138,10 +140,10 @@ function useCosmosScrollTrack(params: {
     }
 
     const lenis = new Lenis({
-      duration: 1.25,
+      duration: 1.1,
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.4,
+      touchMultiplier: 1.25,
     });
     lenisRef.current = lenis;
     lenis.on("scroll", () => {
@@ -155,7 +157,8 @@ function useCosmosScrollTrack(params: {
     gsap.ticker.lagSmoothing(0);
 
     let lastChapterIdx = 1;
-    let lastUiUpdate = 0;
+    let lastCompleted = false;
+    let lastIntroHint = true;
 
     const proxy = { progress: 0 };
     const tl = gsap.timeline({
@@ -173,11 +176,21 @@ function useCosmosScrollTrack(params: {
           sceneControllerRef.current?.setScrollProgress(p);
           syncAudioChoreography(p);
 
+          if (scrollProgressBarRef.current) {
+            scrollProgressBarRef.current.style.transform = `scaleX(${Math.max(0.06, p)})`;
+          }
+
           const chapter = getActiveChapter(p);
-          const now = performance.now();
-          if (chapter.index !== lastChapterIdx || now - lastUiUpdate > 120) {
+          const completed = p >= 0.96;
+          const introHint = p < 0.08;
+          if (
+            chapter.index !== lastChapterIdx ||
+            completed !== lastCompleted ||
+            introHint !== lastIntroHint
+          ) {
             lastChapterIdx = chapter.index;
-            lastUiUpdate = now;
+            lastCompleted = completed;
+            lastIntroHint = introHint;
             setScrollProgress(p);
             setActiveChapter(chapter);
           }
@@ -186,15 +199,22 @@ function useCosmosScrollTrack(params: {
     });
     tl.to(proxy, { progress: 1, ease: "none", duration: 1 });
 
+    const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
     const handlePointerMove = (e: PointerEvent): void => {
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
       const ny = -((e.clientY / window.innerHeight) * 2 - 1);
       sceneControllerRef.current?.setPointer(nx, ny);
     };
-    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    if (!isCoarsePointer) {
+      window.addEventListener("pointermove", handlePointerMove, {
+        passive: true,
+      });
+    }
 
     return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
+      if (!isCoarsePointer) {
+        window.removeEventListener("pointermove", handlePointerMove);
+      }
       tl.scrollTrigger?.kill();
       tl.kill();
       gsap.ticker.remove(onGsapTick);
@@ -206,6 +226,7 @@ function useCosmosScrollTrack(params: {
     lenisRef,
     sceneControllerRef,
     scrollContainerRef,
+    scrollProgressBarRef,
     scrollProgressRef,
     setActiveChapter,
     setScrollProgress,
@@ -218,6 +239,7 @@ function useCosmosSceneLifecycle(params: {
   sceneControllerRef: RefObject<SolarSystemController | null>;
   audioRef: RefObject<CosmicAudioEngine | null>;
   scrollProgressRef: RefObject<number>;
+  audioActive: boolean;
   syncAudioChoreography: (progress: number) => void;
   setSceneReady: (ready: boolean) => void;
   setWebglError: (msg: string) => void;
@@ -227,6 +249,7 @@ function useCosmosSceneLifecycle(params: {
     sceneControllerRef,
     audioRef,
     scrollProgressRef,
+    audioActive,
     syncAudioChoreography,
     setSceneReady,
     setWebglError,
@@ -261,6 +284,9 @@ function useCosmosSceneLifecycle(params: {
   }, [audioRef]);
 
   useEffect(() => {
+    if (!audioActive) {
+      return;
+    }
     const timer = window.setInterval(() => {
       syncAudioChoreography(scrollProgressRef.current);
     }, 50);
@@ -268,7 +294,7 @@ function useCosmosSceneLifecycle(params: {
     return () => {
       window.clearInterval(timer);
     };
-  }, [scrollProgressRef, syncAudioChoreography]);
+  }, [audioActive, scrollProgressRef, syncAudioChoreography]);
 }
 
 function useCosmosInteractionHandlers(params: {
@@ -410,6 +436,7 @@ function CosmosSceneOverlay({
 export function SolarSystemExperience(): JSX.Element {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const scrollProgressBarRef = useRef<HTMLDivElement | null>(null);
   const sceneControllerRef = useRef<SolarSystemController | null>(null);
   const audioRef = useRef<CosmicAudioEngine | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
@@ -480,12 +507,13 @@ export function SolarSystemExperience(): JSX.Element {
 
   useCosmosSceneLifecycle({
     canvasMountRef, sceneControllerRef, audioRef, scrollProgressRef,
-    syncAudioChoreography, setSceneReady, setWebglError,
+    audioActive, syncAudioChoreography, setSceneReady, setWebglError,
   });
 
   useCosmosScrollTrack({
-    scrollContainerRef, sceneControllerRef, lenisRef, scrollProgressRef,
-    isExportingRef, syncAudioChoreography, setScrollProgress, setActiveChapter,
+    scrollContainerRef, scrollProgressBarRef, sceneControllerRef, lenisRef,
+    scrollProgressRef, isExportingRef, syncAudioChoreography,
+    setScrollProgress, setActiveChapter,
   });
 
   return (
@@ -506,8 +534,8 @@ export function SolarSystemExperience(): JSX.Element {
         canvasMountRef={canvasMountRef}
         webglError={webglError}
         hudProps={{
-          hudState, activeChapter, scrollProgress, audioActive,
-          exportState, exportPercent, exportError,
+          hudState, activeChapter, scrollProgress, scrollProgressBarRef,
+          audioActive, exportState, exportPercent, exportError,
           puffActivityRef: puffBoostRef,
           getFrequencyBars,
           onUpdateHud: handleUpdateHud,

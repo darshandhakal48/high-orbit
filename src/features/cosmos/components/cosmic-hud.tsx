@@ -31,6 +31,7 @@ interface CosmicHudProps {
   hudState: HudTelemetryState;
   activeChapter: SceneChapter;
   scrollProgress: number;
+  scrollProgressBarRef?: RefObject<HTMLDivElement | null>;
   audioActive: boolean;
   exportState: CinematicExportState;
   exportPercent: number;
@@ -403,12 +404,14 @@ function CreatorCreditLink(): JSX.Element {
 function HudFooter({
   activeChapter,
   scrollProgress,
+  scrollProgressBarRef,
   mobileDrawerOpen,
   onRestartAnimation,
   onOpenMobileDrawer,
 }: {
   activeChapter: SceneChapter;
   scrollProgress: number;
+  scrollProgressBarRef?: RefObject<HTMLDivElement | null>;
   mobileDrawerOpen: boolean;
   onRestartAnimation: () => void;
   onOpenMobileDrawer: () => void;
@@ -480,6 +483,7 @@ function HudFooter({
             aria-hidden="true"
           >
             <div
+              ref={scrollProgressBarRef}
               className="h-full origin-left bg-[#f5b855] transition-transform duration-150"
               style={{
                 transform: `scaleX(${Math.max(0.06, scrollProgress)})`,
@@ -674,6 +678,7 @@ export function CosmicHud(props: CosmicHudProps): JSX.Element {
       <HudFooter
         activeChapter={props.activeChapter}
         scrollProgress={props.scrollProgress}
+        scrollProgressBarRef={props.scrollProgressBarRef}
         mobileDrawerOpen={mobileDrawerOpen}
         onRestartAnimation={props.onRestartAnimation}
         onOpenMobileDrawer={() => {

@@ -113,9 +113,10 @@ interface WispArrays {
 function createWispParticles(
   root: THREE.Group,
   pixelRatio: number,
+  particleScale: number,
   disposables: Array<{ dispose: () => void }>,
 ): WispArrays {
-  const count = 220;
+  const count = Math.max(80, Math.round(220 * particleScale));
   const pos = new Float32Array(count * 3);
   const size = new Float32Array(count);
   const alpha = new Float32Array(count);
@@ -257,6 +258,7 @@ export interface CreatePipeSmokeParams {
   mouthTangent: THREE.Vector3;
   uTime: { value: number };
   pixelRatio: number;
+  particleScale?: number;
   disposables: Array<{ dispose: () => void }>;
 }
 
@@ -270,6 +272,7 @@ export function createPipeSmokeSystem({
   mouthTangent,
   uTime,
   pixelRatio,
+  particleScale = 1,
   disposables,
 }: CreatePipeSmokeParams): PipeSmokeSystem {
   const downstem = createZoneMesh({
@@ -307,7 +310,7 @@ export function createPipeSmokeSystem({
     disposables,
   });
 
-  const wisps = createWispParticles(root, pixelRatio, disposables);
+  const wisps = createWispParticles(root, pixelRatio, particleScale, disposables);
   const wispPt = new THREE.Vector3();
 
   return {

@@ -329,6 +329,7 @@ function createBowlSmokePoints(params: {
   sharedSmoke: { value: number };
   sharedFire: { value: number };
   pixelRatio: number;
+  particleScale: number;
   disposables: Array<{ dispose: () => void }>;
 }): THREE.Points {
   const {
@@ -337,9 +338,10 @@ function createBowlSmokePoints(params: {
     sharedSmoke,
     sharedFire,
     pixelRatio,
+    particleScale,
     disposables,
   } = params;
-  const smokeCount = 96;
+  const smokeCount = Math.max(40, Math.round(96 * particleScale));
   const sPos = new Float32Array(smokeCount * 3);
   const sSeed = new Float32Array(smokeCount);
   const sAngle = new Float32Array(smokeCount);
@@ -386,10 +388,18 @@ function createEmberSparkPoints(params: {
   sharedTime: { value: number };
   sharedFire: { value: number };
   pixelRatio: number;
+  particleScale: number;
   disposables: Array<{ dispose: () => void }>;
 }): THREE.Points {
-  const { nextR, sharedTime, sharedFire, pixelRatio, disposables } = params;
-  const sparkCount = 42;
+  const {
+    nextR,
+    sharedTime,
+    sharedFire,
+    pixelRatio,
+    particleScale,
+    disposables,
+  } = params;
+  const sparkCount = Math.max(18, Math.round(42 * particleScale));
   const ePos = new Float32Array(sparkCount * 3);
   const eSeed = new Float32Array(sparkCount);
   const eAngle = new Float32Array(sparkCount);
@@ -431,7 +441,10 @@ function createEmberSparkPoints(params: {
  * Builds the 3-layer volumetric fire, curling bowl smoke, and rising ember sparks
  * that sit directly on top of Earth inside the glass bong bowl during ignition.
  */
-export function createEarthFire(pixelRatio: number): EarthFireController {
+export function createEarthFire(
+  pixelRatio: number,
+  particleScale = 1,
+): EarthFireController {
   const disposables: Array<{ dispose: () => void }> = [];
   const root = new THREE.Group();
   root.name = "earth-bowl-fire-and-smoke";
@@ -454,6 +467,7 @@ export function createEarthFire(pixelRatio: number): EarthFireController {
     sharedSmoke,
     sharedFire,
     pixelRatio,
+    particleScale,
     disposables,
   });
   const sparkPoints = createEmberSparkPoints({
@@ -461,6 +475,7 @@ export function createEarthFire(pixelRatio: number): EarthFireController {
     sharedTime,
     sharedFire,
     pixelRatio,
+    particleScale,
     disposables,
   });
 

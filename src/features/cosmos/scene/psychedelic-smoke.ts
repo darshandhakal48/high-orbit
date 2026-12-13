@@ -29,6 +29,7 @@ uniform float uTime;
 uniform float uExhale;
 uniform float uTurbulence;
 uniform float uPixelRatio;
+uniform float uMaxPointSize;
 uniform vec3 uLipsOrigin;
 uniform vec3 uBowlOrigin;
 
@@ -69,7 +70,9 @@ void main() {
   vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
   float dist = max(1.0, -mvPos.z);
   float puffScale = mix(18.0, 68.0, pow(age, 0.62)) * (0.76 + 0.45 * aSpread);
-  gl_PointSize = clamp(puffScale * uPixelRatio * (52.0 / dist), 5.0, 108.0);
+  gl_PointSize = vAlpha <= 0.004
+    ? 0.0
+    : clamp(puffScale * uPixelRatio * (52.0 / dist), 5.0, uMaxPointSize);
   gl_Position = projectionMatrix * mvPos;
 }
 `;
@@ -88,7 +91,6 @@ void main() {
 
   vec2 uv = gl_PointCoord - 0.5;
   float d = length(uv);
-  if (d > 0.5) discard;
 
   float ang = atan(uv.y, uv.x) + vAge * 1.9 + vSeed * 6.2831;
   float curl = 0.86 + 0.14 * sin(ang * 2.0 + uTime * 1.1 + vSeed * 5.0);
@@ -215,6 +217,8 @@ function createPlumePoints(params: {
   uLipsOrigin: THREE.Vector3;
   uBowlOrigin: THREE.Vector3;
   pixelRatio: number;
+  particleScale: number;
+  maxPointSizeScale: number;
   disposables: Array<{ dispose: () => void }>;
 }): THREE.Points {
   const {
@@ -225,9 +229,11 @@ function createPlumePoints(params: {
     uLipsOrigin,
     uBowlOrigin,
     pixelRatio,
+    particleScale,
+    maxPointSizeScale,
     disposables,
   } = params;
-  const count = 2200;
+  const count = Math.max(800, Math.round(2200 * particleScale));
   const positions = new Float32Array(count * 3);
   const seeds = new Float32Array(count);
   const speeds = new Float32Array(count);
@@ -284,6 +290,7 @@ function createPlumePoints(params: {
       uExhale: sharedExhale,
       uTurbulence: sharedTurbulence,
       uPixelRatio: { value: pixelRatio },
+      uMaxPointSize: { value: 108.0 * maxPointSizeScale },
       uLipsOrigin: { value: uLipsOrigin },
       uBowlOrigin: { value: uBowlOrigin },
       uLightEmission: sharedEmission,
@@ -380,6 +387,8 @@ function createSmokeRibbons(params: {
  */
 export function createPsychedelicSmoke(
   pixelRatio: number,
+  particleScale = 1,
+  maxPointSizeScale = 1,
 ): PsychedelicSmokeController {
   const disposables: Array<{ dispose: () => void }> = [];
   const root = new THREE.Group();
@@ -401,6 +410,8 @@ export function createPsychedelicSmoke(
     uLipsOrigin,
     uBowlOrigin,
     pixelRatio,
+    particleScale,
+    maxPointSizeScale,
     disposables,
   });
   const ribbonGroup = createSmokeRibbons({

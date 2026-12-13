@@ -35,3 +35,7 @@ _Avoid_: Sound effect, SFX clip
 **Cinematic Export**:
 The automated start-to-finish recording of all six Scene Chapters with synchronized Web Audio into a downloadable video file.
 _Avoid_: Screen capture, screenshot
+
+**Render Profile**:
+The device-adapted GPU and geometry budget (`mobile`, `desktop`, or `software`) that governs pixel ratio, post-processing, glass transmission, and particle density.
+_Avoid_: Graphics preset, quality slider

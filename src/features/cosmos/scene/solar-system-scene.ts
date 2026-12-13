@@ -6,6 +6,10 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 
+import {
+  resolveRenderProfile,
+  type RenderProfile,
+} from "../config/render-profile";
 import { PSYCHEDELIC_POST_SHADER } from "../config/shaders";
 import { computeOrbitPosition, type PlanetId } from "../config/solar-data";
 import { blendEarthHarvestAngle } from "../ik/arm-ik";
@@ -304,14 +308,14 @@ function createPostComposer(params: {
   camera: THREE.PerspectiveCamera;
   width: number;
   height: number;
-  isSoftwareGl: boolean;
+  usePostProcessing: boolean;
 }): {
   composer: EffectComposer | null;
   bloomPass: UnrealBloomPass | null;
   shimmerPass: ShaderPass | null;
 } {
-  const { renderer, scene, camera, width, height, isSoftwareGl } = params;
-  if (isSoftwareGl) {
+  const { renderer, scene, camera, width, height, usePostProcessing } = params;
+  if (!usePostProcessing) {
     return { composer: null, bloomPass: null, shimmerPass: null };
   }
   const composer = new EffectComposer(renderer);
@@ -324,6 +328,7 @@ function createPostComposer(params: {
   );
   composer.addPass(bloomPass);
   const shimmerPass = new ShaderPass(PSYCHEDELIC_POST_SHADER);
+  shimmerPass.enabled = false;
   composer.addPass(shimmerPass);
   composer.addPass(new OutputPass());
   renderer.compile(scene, camera);
@@ -335,10 +340,10 @@ function createSceneGraph(params: {
   width: number;
   height: number;
   dpr: number;
-  isSoftwareGl: boolean;
+  profile: RenderProfile;
   disposables: Array<{ dispose: () => void }>;
 }): SceneHandles {
-  const { renderer, width, height, dpr, isSoftwareGl, disposables } = params;
+  const { renderer, width, height, dpr, profile, disposables } = params;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05070d);
   scene.fog = new THREE.FogExp2(0x05070d, 0.0014);
@@ -364,30 +369,34 @@ function createSceneGraph(params: {
   const frontFillLight = new THREE.PointLight(0xdce6f7, 0.92, 95, 1.25);
   frontFillLight.position.set(10, 11, 22);
   const bowlEmberLight = new THREE.PointLight(0xff2814, 0, 28, 1.35);
-  const hemiFill = new THREE.HemisphereLight(0x88aad9, 0x0b1020, 0.42);
-  scene.add(sunLight, frontFillLight, bowlEmberLight, hemiFill);
+  scene.add(
+    sunLight, frontFillLight, bowlEmberLight,
+    new THREE.HemisphereLight(0x88aad9, 0x0b1020, 0.42),
+  );
 
   const nebulaMat = createNebulaBackdrop(scene, disposables);
-  const { starPoints, starMat } = createStarfield(
-    scene,
-    dpr,
-    _exhaleOrigin,
-    disposables,
-  );
+  const { starPoints, starMat } = createStarfield({
+    scene, dpr, exhaleOrigin: _exhaleOrigin, disposables, starCount: profile.starCount,
+  });
 
   const solarSystemGroup = new THREE.Group();
   scene.add(solarSystemGroup);
   const { sunGroup, sunMesh, sunMat, coronaMat } = createSunGroup(
-    solarSystemGroup,
-    disposables,
+    solarSystemGroup, disposables, profile.sunSegments,
   );
   const { orbitLinesGroup, orbitRingMaterials, planetRuntimes } =
-    createPlanetsAndOrbits(
+    createPlanetsAndOrbits({
       solarSystemGroup,
-      _sunPos,
-      _exhaleOrigin,
+      sunPos: _sunPos,
+      exhaleOrigin: _exhaleOrigin,
       disposables,
-    );
+      segments: {
+        sphereSegments: profile.sphereSegments,
+        atmoSegments: profile.atmoSegments,
+        moonSegments: profile.moonSegments,
+        ringSegments: profile.ringSegments,
+      },
+    });
 
   const focusHaloGeo = new THREE.RingGeometry(1.42, 1.54, 64);
   const focusHaloMat = new THREE.MeshBasicMaterial({
@@ -403,10 +412,24 @@ function createSceneGraph(params: {
   focusHaloMesh.visible = false;
   solarSystemGroup.add(focusHaloMesh);
 
-  const cosmicBong = createCosmicBong(isSoftwareGl, dpr);
-  const celestialBeing = createCelestialBeing(dpr);
-  const earthFire = createEarthFire(dpr);
-  const psychedelicSmoke = createPsychedelicSmoke(dpr);
+  const cosmicBong = createCosmicBong(
+    profile.useTransmission,
+    dpr,
+    profile.particleScale,
+  );
+  const celestialBeing = createCelestialBeing(dpr, {
+    hairSegments: profile.hairSegments,
+    hairRadialSegments: profile.hairRadialSegments,
+    onModelLoaded: () => {
+      renderer.compile(scene, camera);
+    },
+  });
+  const earthFire = createEarthFire(dpr, profile.particleScale);
+  const psychedelicSmoke = createPsychedelicSmoke(
+    dpr,
+    profile.particleScale,
+    profile.maxPointSizeScale,
+  );
   scene.add(
     cosmicBong.root,
     celestialBeing.root,
@@ -415,39 +438,15 @@ function createSceneGraph(params: {
   );
 
   const { composer, bloomPass, shimmerPass } = createPostComposer({
-    renderer,
-    scene,
-    camera,
-    width,
-    height,
-    isSoftwareGl,
+    renderer, scene, camera, width, height, usePostProcessing: profile.usePostProcessing,
   });
 
   return {
-    renderer,
-    scene,
-    camera,
-    sunLight,
-    frontFillLight,
-    bowlEmberLight,
-    nebulaMat,
-    starPoints,
-    starMat,
-    sunGroup,
-    sunMesh,
-    sunMat,
-    coronaMat,
-    orbitLinesGroup,
-    orbitRingMaterials,
-    planetRuntimes,
-    focusHaloMesh,
-    cosmicBong,
-    celestialBeing,
-    earthFire,
-    psychedelicSmoke,
-    composer,
-    bloomPass,
-    shimmerPass,
+    renderer, scene, camera, sunLight, frontFillLight, bowlEmberLight,
+    nebulaMat, starPoints, starMat, sunGroup, sunMesh, sunMat, coronaMat,
+    orbitLinesGroup, orbitRingMaterials, planetRuntimes, focusHaloMesh,
+    cosmicBong, celestialBeing, earthFire, psychedelicSmoke,
+    composer, bloomPass, shimmerPass,
   };
 }
 
@@ -746,8 +745,12 @@ function updatePlanetsAndActors(params: {
   }
 
   if (h.shimmerPass) {
-    h.shimmerPass.uniforms.uTime.value = elapsed;
-    h.shimmerPass.uniforms.uIntensity.value = choreo.psychedelicWave;
+    const activeShimmer = choreo.psychedelicWave > 0.001;
+    h.shimmerPass.enabled = activeShimmer;
+    if (activeShimmer) {
+      h.shimmerPass.uniforms.uTime.value = elapsed;
+      h.shimmerPass.uniforms.uIntensity.value = choreo.psychedelicWave;
+    }
   }
   if (h.bloomPass) {
     h.bloomPass.strength =
@@ -822,6 +825,7 @@ function buildSceneController(params: {
   handleResize: () => void;
   handleContextLost: (e: Event) => void;
   handleContextRestored: () => void;
+  handleVisibilityChange: () => void;
 }): SolarSystemController {
   const {
     container,
@@ -832,6 +836,7 @@ function buildSceneController(params: {
     handleResize,
     handleContextLost,
     handleContextRestored,
+    handleVisibilityChange,
   } = params;
 
   return {
@@ -883,6 +888,7 @@ function buildSceneController(params: {
       window.cancelAnimationFrame(state.frameId);
       window.clearTimeout(state.frameId);
       window.removeEventListener("resize", handleResize);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       renderer.domElement.removeEventListener(
         "webglcontextlost",
         handleContextLost,
@@ -1031,6 +1037,41 @@ function createInitialSceneState(viewportWidth: number): SceneMutableState {
   };
 }
 
+function createSceneRenderer(params: {
+  container: HTMLElement;
+  width: number;
+  height: number;
+  dpr: number;
+  antialias: boolean;
+  onWebGLError?: (msg: string) => void;
+}): THREE.WebGLRenderer | null {
+  const { container, width, height, dpr, antialias, onWebGLError } = params;
+  try {
+    const renderer = new THREE.WebGLRenderer({
+      antialias,
+      powerPreference: "high-performance",
+      alpha: false,
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height);
+    renderer.setClearColor(0x05070d, 1);
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.setAttribute("data-testid", "cosmos-webgl-canvas");
+    container.appendChild(renderer.domElement);
+    return renderer;
+  } catch (err) {
+    onWebGLError?.(
+      err instanceof Error ? err.message : "WebGL context unavailable.",
+    );
+    return null;
+  }
+}
+
 /**
  * Creates and manages the full Three.js solar system, cosmic bong, and celestial rig.
  */
@@ -1039,44 +1080,31 @@ export function createSolarSystemScene(
   options: SolarSystemOptions = {},
 ): SolarSystemController {
   const isSoftwareGl = detectSoftwareWebGL();
-  const disposables: Array<{ dispose: () => void }> = [];
-
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: "high-performance",
-      alpha: false,
-    });
-  } catch (err) {
-    options.onWebGLError?.(
-      err instanceof Error ? err.message : "WebGL context unavailable.",
-    );
-    return NOOP_CONTROLLER;
-  }
-
   const width = container.clientWidth || window.innerWidth;
   const height = container.clientHeight || window.innerHeight;
-  const dpr = isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+  const profile = resolveRenderProfile({ isSoftwareGl, viewportWidth: width });
+  const disposables: Array<{ dispose: () => void }> = [];
+  const dpr = Math.min(window.devicePixelRatio || 1, profile.maxDpr);
 
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
-  renderer.setPixelRatio(dpr);
-  renderer.setSize(width, height);
-  renderer.setClearColor(0x05070d, 1);
-  renderer.domElement.style.display = "block";
-  renderer.domElement.style.width = "100%";
-  renderer.domElement.style.height = "100%";
-  renderer.domElement.setAttribute("data-testid", "cosmos-webgl-canvas");
-  container.appendChild(renderer.domElement);
+  const maybeRenderer = createSceneRenderer({
+    container,
+    width,
+    height,
+    dpr,
+    antialias: profile.antialias,
+    onWebGLError: options.onWebGLError,
+  });
+  if (!maybeRenderer) {
+    return NOOP_CONTROLLER;
+  }
+  const renderer = maybeRenderer;
 
   const h = createSceneGraph({
     renderer,
     width,
     height,
     dpr,
-    isSoftwareGl,
+    profile,
     disposables,
   });
 
@@ -1095,6 +1123,9 @@ export function createSolarSystemScene(
   };
 
   function tick(): void {
+    if (typeof document !== "undefined" && document.hidden) {
+      return;
+    }
     stepSceneFrame({
       renderer,
       h,
@@ -1113,9 +1144,7 @@ export function createSolarSystemScene(
     state.viewportWidth = w;
     h.camera.aspect = w / hPx;
     h.camera.updateProjectionMatrix();
-    const nextDpr = isSoftwareGl
-      ? 1
-      : Math.min(window.devicePixelRatio || 1, 1.5);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, profile.maxDpr);
     renderer.setPixelRatio(nextDpr);
     renderer.setSize(w, hPx);
     h.starMat.uniforms.uPixelRatio.value = nextDpr;
@@ -1136,7 +1165,17 @@ export function createSolarSystemScene(
     }
   }
 
+  function handleVisibilityChange(): void {
+    if (!document.hidden && !state.disposed) {
+      window.cancelAnimationFrame(state.frameId);
+      window.clearTimeout(state.frameId);
+      state.lastTimestamp = performance.now();
+      tick();
+    }
+  }
+
   window.addEventListener("resize", handleResize);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   renderer.domElement.addEventListener("webglcontextlost", handleContextLost);
   renderer.domElement.addEventListener(
     "webglcontextrestored",
@@ -1160,5 +1199,6 @@ export function createSolarSystemScene(
     handleResize,
     handleContextLost,
     handleContextRestored,
+    handleVisibilityChange,
   });
 }

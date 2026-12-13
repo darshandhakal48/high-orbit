@@ -53,7 +53,6 @@ void main() {
   float dissolveNoise = fbm3(vLocalPos * 24.0 + vec3(0.0, -uTime * 0.14, 0.0));
   float revealThreshold = mix(-0.14, 1.18, uReveal);
   float strandField = (1.0 - vStrandT * 0.62) * 0.65 + 0.24 + (dissolveNoise - 0.5) * 0.18;
-  if (strandField > revealThreshold) discard;
 
   vec3 N = normalize(vWorldNormal);
   if (!gl_FrontFacing) N = -N;
@@ -268,7 +267,10 @@ function createRearLocks(): LockSpec[] {
 /**
  * Lofts 32 wavy cosmic-hippy hair locks into a single merged BufferGeometry.
  */
-export function buildMergedHairGeometry(): THREE.BufferGeometry {
+export function buildMergedHairGeometry(
+  segs = 18,
+  radial = 7,
+): THREE.BufferGeometry {
   const locks = [...createSideLocks(), ...createRearLocks()];
   const positions: number[] = [];
   const normals: number[] = [];
@@ -278,8 +280,6 @@ export function buildMergedHairGeometry(): THREE.BufferGeometry {
   const indices: number[] = [];
   let vertexOffset = 0;
 
-  const segs = 20;
-  const radial = 8;
   const pt = new THREE.Vector3();
   const norm = new THREE.Vector3();
 

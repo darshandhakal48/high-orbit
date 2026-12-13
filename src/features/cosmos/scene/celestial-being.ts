@@ -335,6 +335,8 @@ function bindLoadedRig(params: {
     sharedReveal: { value: number };
     sharedIgnition: { value: number };
     sharedEmission: { value: number };
+    hairSegments?: number;
+    hairRadialSegments?: number;
   };
   disposables: Array<{ dispose: () => void }>;
 }): void {
@@ -432,6 +434,8 @@ function bindLoadedRig(params: {
     sharedReveal: shared.sharedReveal,
     sharedIgnition: shared.sharedIgnition,
     sharedEmission: shared.sharedEmission,
+    hairSegments: shared.hairSegments,
+    hairRadialSegments: shared.hairRadialSegments,
   });
   disposables.push(rigState.accessories);
 }
@@ -716,7 +720,8 @@ function updateEyeLaserStep(params: {
   lasers.beamGroup.visible = eyeIgnition > 0.01;
   if (!lasers.beamGroup.visible) return;
 
-  root.updateMatrixWorld(true);
+  corneaOriginL.parent?.updateMatrixWorld(true);
+  corneaOriginR.parent?.updateMatrixWorld(true);
   corneaOriginL.getWorldPosition(_eyeWorldL);
   corneaOriginR.getWorldPosition(_eyeWorldR);
   _localEyeL.copy(_eyeWorldL);
@@ -832,7 +837,6 @@ function updateCelestialStep(params: {
 
   root.updateMatrixWorld(true);
   updateFaceAndEyes(rigState, celestialParams);
-  root.updateMatrixWorld(true);
 
   if (rigState.rightArmRig) {
     updateRightArm({
@@ -896,6 +900,11 @@ function createIrisGlowPair(disposables: Array<{ dispose: () => void }>) {
  */
 export function createCelestialBeing(
   _pixelRatio: number,
+  options?: {
+    hairSegments?: number;
+    hairRadialSegments?: number;
+    onModelLoaded?: () => void;
+  },
 ): CelestialBeingController {
   const disposables: Array<{ dispose: () => void }> = [];
   const root = new THREE.Group();
@@ -959,9 +968,17 @@ export function createCelestialBeing(
           handCrystalMat,
           cosmicEyeMat,
         },
-        shared: { sharedTime, sharedReveal, sharedIgnition, sharedEmission },
+        shared: {
+          sharedTime,
+          sharedReveal,
+          sharedIgnition,
+          sharedEmission,
+          hairSegments: options?.hairSegments,
+          hairRadialSegments: options?.hairRadialSegments,
+        },
         disposables,
       });
+      options?.onModelLoaded?.();
     },
     undefined,
     (err) => {
@@ -974,11 +991,9 @@ export function createCelestialBeing(
   return {
     root,
     getLipsWorldPosition(out: THREE.Vector3): THREE.Vector3 {
-      root.updateMatrixWorld(true);
       return rigState.activeLipsAnchor.getWorldPosition(out);
     },
     getEyesCenterWorldPosition(out: THREE.Vector3): THREE.Vector3 {
-      root.updateMatrixWorld(true);
       return rigState.activeEyesCenter.getWorldPosition(out);
     },
     update(params: CelestialUpdateParams): void {
